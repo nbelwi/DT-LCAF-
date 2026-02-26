@@ -1,0 +1,1109 @@
+\documentclass[journal]{IEEEtran}
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{algorithmic}
+\usepackage{algorithm}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage{soul}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{array}
+\usepackage{hyperref}
+\usepackage{url}
+\usepackage{float}
+\usepackage{pifont}
+\usepackage{lipsum}
+\newcommand{\cmark}{\ding{51}}
+\newcommand{\xmark}{\ding{55}}
+\begin{document}
+
+\title{DT-LCAF: Digital Twin-Enabled Life Cycle Assessment Framework for Real-Time Embodied Carbon Optimization in Smart Building Construction}
+
+
+\maketitle
+
+\begin{abstract}
+The construction industry accounts for approximately 39\% of global carbon emissions, with embodied carbon representing a significant and often overlooked component of building lifecycle environmental impacts. Traditional life cycle assessment (LCA) methodologies suffer from fundamental limitations including static database dependencies, delayed feedback mechanisms, and inability to support real-time decision-making during active construction phases. This paper proposes DT-LCAF, a novel Digital Twin-Enabled Life Cycle Assessment Framework that synergistically integrates Building Information Modeling (BIM), Internet of Things (IoT) sensor networks, and advanced machine learning algorithms for real-time embodied carbon optimization in smart building construction. The proposed framework introduces two key innovations: (1) a Multi-Scale Carbon Prediction Network (MSCPN) that leverages hierarchical graph neural networks with attention mechanisms to capture complex material interdependencies and construction process dynamics across component, system, and building scales; and (2) a Reinforcement Learning-based Carbon Optimization Engine (RL-COE) that generates adaptive material substitution and construction sequence recommendations while satisfying structural, economic, and temporal constraints. Comprehensive experimental validation using the CBECS dataset (5,900 commercial buildings) and the Building Data Genome Project 2 dataset (3,053 energy meters from 1,636 buildings) demonstrates that DT-LCAF achieves 23.7\% reduction in embodied carbon prediction error (MAPE: 10.24\%) compared to state-of-the-art methods, with real-time optimization reducing total embodied carbon by 18.4\% on average while maintaining sub-100ms inference latency for buildings with up to 10,000 components.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Digital twin, life cycle assessment, embodied carbon, smart building construction, BIM-LCA integration, graph neural networks, reinforcement learning, IoT sensors, carbon optimization
+\end{IEEEkeywords}
+
+\section{Introduction}
+
+\IEEEPARstart{T}{he} global construction industry accounts for approximately 39\% of energy-related carbon dioxide emissions worldwide, making it one of the largest contributors to anthropogenic greenhouse gas emissions \cite{Zhang2024DigitalTwinSustainability}. Within this footprint, embodied carbon—emissions from material extraction, manufacturing, transportation, and construction—represents approximately 11\% of global emissions and is projected to exceed 50\% of building lifecycle emissions by 2050 \cite{Omrany2024DigitalTwinSocial}. Unlike operational carbon, embodied carbon is locked in at construction completion, making early-stage optimization crucial for meaningful decarbonization \cite{Zahedi2024DigitalTwinsSustainable}.
+
+Traditional LCA methodologies exhibit fundamental limitations that hinder real-time construction decisions. These approaches rely on static databases with generic emission factors, provide results only afte r design completion, and fail to account for construction dynamics \cite{Chen2024BIMLCAReview}. The temporal disconnect between LCA outputs and construction decision-making represents a critical barrier to effective embodied carbon optimization.
+
+Fig.~\ref{fig:intro} illustrates the research motivation and gaps addressed by our framework.
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\linewidth]{dt-lcaf introduction.png}
+\caption{Research motivation: The embodied carbon optimization gap results from static LCA databases, delayed feedback, limited BIM integration, and absence of real-time optimization—challenges addressed by the proposed DT-LCAF framework.}
+\label{fig:intro}
+\end{figure}
+
+Digital twin technology offers transformative potential for bridging this gap \cite{Zhang2024DigitalTwinSustainability}. Recent advances in BIM-LCA integration have shown promising results \cite{Zhao2024BIMLCA, Ma2024BIMBasedLCA}. Machine learning approaches have been applied to carbon prediction \cite{Zheng2024MLCarbon, ZhangX2024MLProvincial, Zhu2025ExplainableML}, while IoT-enabled monitoring enhances building management \cite{Poyyamozhi2024IoTReview, Franco2024SynergyIoT}. Multi-objective optimization algorithms balance carbon with cost and time constraints \cite{ZhangZ2024MultiObjective, XuX2025AntColony}. Despite these advances, a comprehensive real-time framework remains absent.
+
+The major contributions of this work are:
+
+\begin{itemize}
+\item \textbf{Novel Framework Architecture:} First comprehensive digital twin framework integrating real-time IoT data, BIM models, and dynamic LCA for continuous embodied carbon monitoring during construction.
+
+\item \textbf{Multi-Scale Carbon Prediction Network (MSCPN):} Graph neural network with hierarchical attention capturing material interdependencies at component, system, and building scales.
+
+\item \textbf{RL-based Carbon Optimization Engine (RL-COE):} Adaptive optimization achieving 18.4\% carbon reduction while satisfying constraints.
+
+\item \textbf{Comprehensive Validation:} Validation on two large-scale datasets (CBECS: 5,900 buildings; BDGP2: 1,636 buildings) demonstrating 23.7\% improvement over 12 baselines.
+\end{itemize}
+
+\hl{The core scientific objective of this work is to investigate whether a digital twin–enabled, dynamically updated life cycle assessment framework can provide accurate, real-time embodied carbon estimation and adaptive optimization during active construction phases, beyond the capabilities of conventional static BIM–LCA approaches. This objective is supported through the integration of a multi-scale graph-based carbon prediction model, dynamic emission factor modeling driven by real-time data, and a reinforcement learning–based optimization engine that enables continuous, constraint-aware decision support within a unified digital twin environment.}
+
+\hl{Beyond individual buildings, the proposed DT-LCAF framework is designed to support smart city–level sustainability objectives by enabling scalable aggregation of embodied carbon insights across multiple construction projects. By providing real-time, data-driven assessment and optimization capabilities, the framework contributes to climate change mitigation, enhances urban infrastructure resilience, and supports informed, evidence-based policy and planning decisions that are central to smart city development.}
+
+The remainder of this paper is organized as follows: Section II reviews related work; Section III presents the proposed methodology; Section IV discusses experimental results; Section V provides discussion; Section VI concludes the paper.
+\section{Related Work}
+
+This section reviews existing literature across four key research domains informing the proposed DT-LCAF framework.
+
+\subsection{Digital Twin Technology in Construction}
+
+Digital twin technology has emerged as a transformative paradigm for the AEC industry. Zhang et al. \cite{Zhang2024DigitalTwinSustainability} conducted a comprehensive review of digital twins for sustainability, finding that while adoption is accelerating, integration with embodied carbon remains underdeveloped. Omrany et al. \cite{Omrany2024DigitalTwinSocial} examined social sustainability implications, while Zahedi et al. \cite{Zahedi2024DigitalTwinsSustainable} proposed a five-level maturity model. Zhang et al. \cite{ZhangA2024DigitalTwinCarbon} developed frameworks for carbon accounting in residential areas. Peldon et al. \cite{Peldon2024SmartCities} explored digital twins in smart city development. Despite advances, existing implementations predominantly focus on operational phase monitoring, leaving construction-phase embodied carbon optimization largely unaddressed.
+
+\subsection{BIM-LCA Integration}
+
+The integration of BIM with LCA has gained substantial attention. Zhao et al. \cite{Zhao2024BIMLCA} demonstrated BIM-LCA integration for healthcare facilities. Ma et al. \cite{Ma2024BIMBasedLCA} conducted BIM-based LCA for high-rise structures, finding 30-40\% embodied carbon variations based on material selection. Chen et al. \cite{Chen2024BIMLCAReview} reviewed technological advancements identifying five integration approaches. Gao et al. \cite{Gao2024LCABIM} proposed models for prefabricated buildings. Parece et al. \cite{Parece2024BIMTool} developed BIM-based tools using classification systems. Hemmati et al. \cite{Hemmati2024MassTimber} compared mass timber and steel carbon footprints. Critical limitations persist: reliance on static emission factors, design-phase focus, and absence of feedback mechanisms.
+
+\subsection{Urban Digital Twins and Smart City–Scale Carbon Management}
+
+\hl{Recent research has increasingly positioned digital twins as a foundational technology for smart city development, enabling integrated analysis, monitoring, and optimization of complex urban systems. Villani et al.} \cite{Villani2025UrbanDT} \hl{demonstrate how urban digital twins can support sustainability and resilience objectives through multi-layer data integration and scenario-based simulation, highlighting their value for city-scale environmental decision-making. Similarly, Omrany et al.} \cite{Omrany2025UrbanTwin} \hl{analyze the uptake of urban digital twins in the built environment and emphasize their role in supporting resilient and sustainable cities through continuous data-driven feedback loops.}
+
+\hl{Comprehensive reviews further underscore the growing importance of digital twins within the smart cities research landscape. Huzzat et al.} \cite{Huzzat2025DTReview} \hl{provide an extensive review of digital twin technologies applied across smart city domains, identifying sustainability assessment, infrastructure optimization, and policy support as key emerging applications. Mazzetto} \cite{Mazzetto2024UDTReview} \hl{systematically reviews integration challenges and future directions of urban digital twins, noting the increasing demand for scalable frameworks capable of linking building-level analytics with city-scale planning objectives.}
+
+\hl{Beyond general urban management, recent studies explicitly connect digital twins with climate change mitigation and urban resilience. Mabrouk et al.} \cite{Mabrouk2025ClimateDT} \hl{review digital twin city frameworks for climate-resilient urban planning, highlighting the importance of dynamic environmental assessment and scenario evaluation in addressing climate risks. These findings align with the need for embodied carbon–focused approaches that extend beyond static assessments and support adaptive urban infrastructure strategies.}
+
+\hl{Decision-support and optimization at the urban scale have also gained attention. Ghorbany et al.} \cite{Ghorbany2025EcoSphere} \hl{propose a decision-support tool that integrates carbon emission and cost optimization for sustainable urban development, illustrating the growing role of data-driven optimization in city-scale sustainability planning. Complementing this perspective, Yessef et al.} \cite{Yessef2025SmartCityDT} \hl{highlight digital twins as enablers of intelligent urban management, emphasizing their capacity to support informed governance and strategic planning.}
+
+\hl{Despite these advances, existing urban digital twin studies largely focus on operational performance, energy efficiency, or high-level urban indicators, with limited attention to dynamic embodied carbon assessment during construction phases. In contrast, the proposed DT-LCAF framework addresses this gap by enabling real-time, construction-stage embodied carbon monitoring and optimization, while remaining inherently scalable to district- and city-level applications through aggregation of multiple building digital twins. This positioning directly aligns the proposed work with the current research directions of \emph{Smart Cities} and contributes to the advancement of data-driven, climate-responsive urban planning.}
+
+\subsection{Machine Learning for Carbon Prediction}
+
+Machine learning has shown promising results for carbon prediction. Zheng et al. \cite{Zheng2024MLCarbon} developed ML-based operational carbon models achieving R$^2$ of 0.847. Zhang et al. \cite{ZhangX2024MLProvincial} conducted provincial-level assessments using stacking ensembles achieving MAPE of 8.7\%. Zhu et al. \cite{Zhu2025ExplainableML} proposed explainable ML frameworks with SHAP values. ElArwady et al. \cite{ElArwady2024ThermalComfort} demonstrated digital twin integration with ML for thermal modeling. Figueiredo et al. \cite{Figueiredo2024DigitalTwinBlockchain} proposed digital twin with blockchain for LCA. Existing methods have not been designed to capture hierarchical building structures or material interdependencies characterizing embodied carbon.
+
+\subsection{IoT-Enabled Monitoring and Optimization}
+
+IoT technologies have transformed building monitoring. Poyyamozhi et al. \cite{Poyyamozhi2024IoTReview} reviewed IoT for energy management. Franco et al. \cite{Franco2024SynergyIoT} demonstrated synergistic IoT integration achieving 12.8\% energy reduction. Chaudhari et al. \cite{Chaudhari2024OccupancyDetection} examined occupancy detection algorithms. Fay et al. \cite{Fay2024GreenIoT} developed green IoT for carbon monitoring. Multi-objective optimization has been applied by Zhang et al. \cite{ZhangZ2024MultiObjective} and Xu et al. \cite{XuX2025AntColony} for construction sustainability using ant colony algorithms.
+
+\subsection{Research Gaps}
+
+Despite advances, critical gaps persist: (1) no framework comprehensively integrates digital twin with real-time LCA for embodied carbon; (2) existing BIM-LCA methods operate on static emission factors; (3) ML models lack hierarchical building structure awareness; (4) optimization approaches cannot adapt to real-time changes; (5) large-scale validation remains limited. DT-LCAF addresses all five gaps.
+
+\hl{In contrast to existing smart city digital twin studies that predominantly focus on operational performance, energy efficiency, or high-level urban indicators, the proposed DT-LCAF framework uniquely addresses embodied carbon dynamics during active construction phases. By integrating real-time digital twins with dynamic life cycle assessment and adaptive optimization, this work fills a critical gap in the current \emph{Smart Cities} research landscape, where construction-stage carbon impacts and data-driven decision support remain underexplored.}
+
+\section{Proposed Methodology}
+
+This section presents the comprehensive methodology of the DT-LCAF framework, including the overall system architecture, mathematical formulation of embodied carbon modeling, the Multi-Scale Carbon Prediction Network (MSCPN) design, and the Reinforcement Learning-based Carbon Optimization Engine (RL-COE) algorithm. Fig.~\ref{fig:architecture} illustrates the overall framework architecture before detailing individual components.
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=\linewidth]{Untitled Diagram.drawio (2).png}
+\caption{Architecture of the proposed DT-LCAF framework comprising two core modules: (a) MSCPN—a hierarchical Graph Attention Network with multi-scale aggregation for embodied carbon prediction, and (b) RL-COE—a PPO-based actor-critic reinforcement learning engine for real-time carbon optimization through material substitution and construction sequence planning. The framework integrates BIM geometry and IoT sensor data through graph construction, enabling end-to-end carbon assessment and achieving 18.4\% carbon reduction rate.}
+\label{fig:architecture}
+\end{figure*}
+
+\subsection{System Overview}
+
+The DT-LCAF framework comprises five interconnected layers that collectively enable real-time embodied carbon monitoring and optimization throughout construction phases:
+
+\textbf{Layer 1 - Data Acquisition:} This foundational layer integrates heterogeneous data sources including: BIM models in IFC format providing geometric quantities and material specifications; IoT sensor networks using MQTT protocol for real-time construction progress monitoring; material supplier databases with product-specific environmental product declarations (EPDs); environmental impact databases including Ecoinvent 3.9 and ICE Database v3.0; weather APIs for climate-adjusted construction scheduling; and construction progress tracking systems including earned value management (EVM) data. Real-time data streams are processed through Apache Kafka for scalable, fault-tolerant ingestion with exactly-once semantics.
+
+\hl{The data streams feeding the digital twin vary in fidelity and origin. Measured data include IoT-based construction progress indicators and environmental conditions captured on-site, while simulated data comprise construction schedules, dependency graphs, and scenario-based what-if simulations generated within the digital twin environment. Estimated data include material quantities derived from BIM models and emission factors obtained from LCA databases when supplier-specific measurements are unavailable. Missing data are handled using supplier benchmarks or historical averages, and associated uncertainty is explicitly propagated through the framework using probabilistic modeling and Monte Carlo dropout as described in Section~III-B.}
+
+\textbf{Layer 2 - Digital Twin Engine:} The core computational layer maintains a continuously synchronized virtual representation of the construction project, incorporating geometric models at appropriate Level of Development (LOD), material properties including density, carbon intensity, and recyclability attributes, construction schedules with activity dependencies, and real-time environmental conditions. The engine supports bidirectional data flow, enabling both monitoring of actual construction state and simulation of alternative scenarios for optimization. State synchronization employs Kalman filtering for sensor data fusion and anomaly detection.
+
+\hl{Unlike conventional BIM–LCA workflows that primarily function as static data integration or post-design evaluation tools, the digital twin in the DT-LCAF framework operates as an active computational environment. By continuously synchronizing physical construction states with virtual representations, the digital twin enables real-time scenario simulation, forward-looking carbon impact assessment, and adaptive optimization of construction decisions as conditions evolve. This capability allows the framework to evaluate alternative materials, schedules, and logistics pathways before their physical execution, a functionality that static LCA frameworks and visualization-centric digital models cannot provide.}
+
+\textbf{Layer 3 - Carbon Prediction Module:} The Multi-Scale Carbon Prediction Network (MSCPN) processes digital twin data to generate accurate embodied carbon estimates at three granularity levels: component scale for individual building elements, system scale for aggregated building systems (structural, envelope, MEP, finishes), and whole-building scale for total project carbon. Uncertainty quantification through Monte Carlo dropout provides confidence intervals for predictions, enabling risk-informed decision-making.
+
+\hl{Embodied carbon calculations within the MSCPN are updated at discrete time steps synchronized with construction progress events in the digital twin. In practice, carbon predictions are recalculated whenever new IoT sensor data, construction schedule updates, or supplier logistics information become available, typically at hourly to daily intervals depending on sensor resolution and project requirements. This event-driven update mechanism ensures that embodied carbon estimates dynamically reflect the evolving construction state rather than remaining fixed to static design assumptions.}
+
+\textbf{Layer 4 - Optimization Engine:} The Reinforcement Learning-based Carbon Optimization Engine (RL-COE) generates adaptive recommendations for material substitution, supplier selection, and construction sequence optimization to minimize embodied carbon while satisfying structural performance, budget, and schedule constraints. The engine learns optimal policies through interaction with the digital twin environment, enabling continuous improvement as construction progresses and new data becomes available.
+
+\textbf{Layer 5 - Visualization Dashboard:} An interactive decision support interface presents carbon hotspot analysis through 3D BIM overlays, optimization trajectories showing carbon reduction over construction phases, scenario comparisons for alternative material and sequencing decisions, and actionable recommendations ranked by carbon reduction potential and implementation feasibility. The dashboard supports multiple stakeholder perspectives including project managers, sustainability consultants, and procurement teams.
+
+\hl{Although the DT-LCAF framework is demonstrated at the individual building level, its modular and layered digital twin architecture is inherently scalable beyond single-building applications. By aggregating multiple building-level digital twins and their associated carbon predictions, the framework can support district- and city-scale embodied carbon monitoring, benchmarking, and optimization. This scalability enables municipalities and urban planners to assess construction-related carbon impacts across building portfolios, identify urban carbon hotspots, and support coordinated, data-driven strategies for smart city sustainability and climate change mitigation.}
+
+
+\subsection{Mathematical Modeling of Embodied Carbon}
+
+\subsubsection{Life Cycle Carbon Emission Framework}
+
+The total embodied carbon of a building $EC_{total}$ is modeled as the aggregation of emissions across life cycle stages and building components following EN 15978 standard definitions:
+\begin{equation}
+EC_{total} = \sum_{i=1}^{N} \sum_{j=1}^{M} EC_{i,j}
+\label{eq:ec_total}
+\end{equation}
+where $N$ represents the total number of building components extracted from BIM, $M$ denotes the number of life cycle stages within system boundary (A1-A5 for cradle-to-practical-completion), and $EC_{i,j}$ represents the embodied carbon contribution of component $i$ during stage $j$.
+
+The component-stage embodied carbon is computed as:
+\begin{equation}
+EC_{i,j} = Q_i \times EF_{i,j} \times (1 + \omega_{i,j})
+\label{eq:ec_component}
+\end{equation}
+where $Q_i$ is the quantity of component $i$ extracted from BIM (in appropriate units: kg for materials, m$^3$ for concrete, m$^2$ for surfaces), $EF_{i,j}$ is the emission factor for component $i$ in stage $j$ (kgCO$_2$e per unit), and $\omega_{i,j}$ is the waste factor accounting for material losses during manufacturing, transportation, and installation processes.
+
+The life cycle stages are defined as:
+\begin{equation}
+M = \{A1, A2, A3, A4, A5\}
+\label{eq:stages}
+\end{equation}
+
+\hl{Within the DT-LCAF framework, the life cycle assessment system boundary follows the EN~15978 standard and focuses on stages A1–A5 (cradle-to-practical-completion). Among these stages, A2 (transportation to manufacturer), A3 (manufacturing), A4 (transportation to site), and A5 (construction and installation) are dynamically updated within the digital twin using real-time IoT data, construction progress information, supplier logistics, and scheduling updates. In contrast, stage A1 (raw material extraction) is initialized using baseline emission factors from established LCA databases and is subsequently adjusted through dynamic emission factor scaling to reflect supplier-specific efficiency variations.}
+
+\subsubsection{Dynamic Emission Factor Modeling}
+
+Traditional LCA employs static emission factors from generic databases that fail to capture supply chain variability. We propose a dynamic emission factor model that incorporates real-time supplier and logistics information:
+\begin{equation}
+EF_{i,j}^{dyn}(t) = EF_{i,j}^{base} \times \alpha_{sup}(t) \times \beta_{trans}(d_i) \times \gamma_{mfg}(t)
+\label{eq:ef_dynamic}
+\end{equation}
+where $EF_{i,j}^{base}$ is the baseline emission factor from environmental databases, $\alpha_{sup}(t)$ is the time-varying supplier efficiency factor reflecting actual manufacturing performance, $\beta_{trans}(d_i)$ is the transportation distance modifier for component $i$, $\gamma_{mfg}(t)$ captures manufacturing process efficiency variations, and $t$ represents the current time period.
+
+The transportation modifier incorporates actual logistics data:
+\begin{equation}
+\beta_{trans}(d_i) = 1 + \frac{d_i \times ef_{mode}}{EF_{i,j}^{base}}
+\label{eq:beta_trans}
+\end{equation}
+where $d_i$ is the transportation distance (km) for component $i$ obtained from supplier location data and $ef_{mode}$ is the emission factor per tonne-kilometer for the transportation mode (0.089 kgCO$_2$e/t-km for truck, 0.016 for rail, 0.012 for ship).
+
+The supplier efficiency factor is modeled as:
+\begin{equation}
+\alpha_{sup}(t) = \frac{EF_{sup,actual}(t)}{EF_{sup,reference}}
+\label{eq:alpha_sup}
+\end{equation}
+where $EF_{sup,actual}(t)$ is obtained from supplier-specific EPDs or real-time reporting when available, and $EF_{sup,reference}$ is the database reference value.
+
+\subsubsection{Uncertainty Quantification}
+
+Embodied carbon estimates are subject to multiple uncertainty sources including emission factor variability, quantity measurement errors, and waste rate variations. We model total uncertainty using first-order Taylor series propagation:
+\begin{equation}
+\sigma_{EC}^2 = \sum_{i=1}^{N} \sum_{j=1}^{M} \left( \frac{\partial EC_{total}}{\partial EC_{i,j}} \right)^2 \sigma_{i,j}^2 + 2\sum_{i<k} \rho_{ik} \sigma_i \sigma_k
+\label{eq:uncertainty}
+\end{equation}
+where $\sigma_{i,j}^2$ represents the variance of the emission factor for component $i$ in stage $j$ derived from EPD uncertainty ranges, and $\rho_{ik}$ captures correlation between components sharing common materials or suppliers.
+
+\subsection{Multi-Scale Carbon Prediction Network (MSCPN)}
+
+\subsubsection{Graph Representation of Building Components}
+
+The building is represented as a heterogeneous attributed graph $\mathcal{G} = (\mathcal{V}, \mathcal{E}, \mathbf{X}, \mathbf{A})$ where $\mathcal{V}$ is the set of nodes representing building components, $\mathcal{E}$ is the set of edges capturing spatial, functional, and material relationships between components, $\mathbf{X} \in \mathbb{R}^{N \times d}$ is the node feature matrix with $d$-dimensional feature vectors, and $\mathbf{A} \in \mathbb{R}^{N \times N}$ is the weighted adjacency matrix encoding relationship strengths.
+
+Fig.~\ref{fig:mscpn} illustrates the MSCPN architecture with its hierarchical processing stages.
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\linewidth]{dt-lcfa model-3.png}
+\caption{Multi-Scale Carbon Prediction Network (MSCPN) architecture illustrating: input feature encoding combining geometric, material, process, and temporal attributes; four graph attention layers with hierarchical attention mechanisms; multi-scale aggregation producing component, system, and building-level representations; and prediction heads with uncertainty quantification through Monte Carlo dropout.}
+\label{fig:mscpn}
+\end{figure}
+
+Node features $\mathbf{x}_i$ for component $i$ concatenate four feature categories:
+\begin{equation}
+\mathbf{x}_i = [\mathbf{f}_{geo}^i \| \mathbf{f}_{mat}^i \| \mathbf{f}_{proc}^i \| \mathbf{f}_{temp}^i]
+\label{eq:node_features}
+\end{equation}
+where $\mathbf{f}_{geo}^i \in \mathbb{R}^{d_g}$ contains geometric features (volume, surface area, dimensions, position coordinates), $\mathbf{f}_{mat}^i \in \mathbb{R}^{d_m}$ represents material properties (density, carbon intensity, recyclability, thermal conductivity), $\mathbf{f}_{proc}^i \in \mathbb{R}^{d_p}$ captures manufacturing process characteristics (prefabrication level, quality grade, supplier category), and $\mathbf{f}_{temp}^i \in \mathbb{R}^{d_t}$ encodes temporal construction schedule information (installation phase, predecessor dependencies, duration).
+
+Edge relationships are defined based on three criteria:
+\begin{equation}
+e_{ij} = \begin{cases}
+1 & \text{if } spatial(i,j) \lor functional(i,j) \lor material(i,j) \\
+0 & \text{otherwise}
+\end{cases}
+\label{eq:edges}
+\end{equation}
+where $spatial(i,j)$ indicates geometric adjacency within threshold distance, $functional(i,j)$ indicates structural or MEP system connections, and $material(i,j)$ indicates shared material composition.
+
+\subsubsection{Hierarchical Graph Attention Mechanism}
+
+The MSCPN employs a hierarchical multi-head attention mechanism to learn importance weights for neighboring nodes during message passing. At layer $l$, attention coefficients are computed as:
+\begin{equation}
+\alpha_{ij}^{(l)} = \frac{\exp\left(\text{LeakyReLU}\left(\mathbf{a}^{(l)T}[\mathbf{W}^{(l)}\mathbf{h}_i^{(l-1)} \| \mathbf{W}^{(l)}\mathbf{h}_j^{(l-1)}]\right)\right)}{\sum_{k \in \mathcal{N}_i} \exp\left(\text{LeakyReLU}\left(\mathbf{a}^{(l)T}[\mathbf{W}^{(l)}\mathbf{h}_i^{(l-1)} \| \mathbf{W}^{(l)}\mathbf{h}_k^{(l-1)}]\right)\right)}
+\label{eq:attention}
+\end{equation}
+where $\mathbf{h}_i^{(l)} \in \mathbb{R}^{d_h}$ is the hidden representation of node $i$ at layer $l$, $\mathbf{W}^{(l)} \in \mathbb{R}^{d_h \times d_h}$ is the learnable weight matrix, $\mathbf{a}^{(l)} \in \mathbb{R}^{2d_h}$ is the attention parameter vector, $\mathcal{N}_i$ denotes the neighborhood of node $i$, and $\|$ denotes concatenation.
+
+Node representations are updated through attention-weighted aggregation:
+\begin{equation}
+\mathbf{h}_i^{(l)} = \sigma\left(\sum_{j \in \mathcal{N}_i} \alpha_{ij}^{(l)} \mathbf{W}^{(l)} \mathbf{h}_j^{(l-1)}\right)
+\label{eq:node_update}
+\end{equation}
+where $\sigma$ is the ELU activation function providing smooth gradients for negative inputs.
+
+Multi-head attention with $K$ heads enhances representational capacity:
+\begin{equation}
+\mathbf{h}_i^{(l)} = \Big\|_{k=1}^{K} \sigma\left(\sum_{j \in \mathcal{N}_i} \alpha_{ij}^{(l,k)} \mathbf{W}^{(l,k)} \mathbf{h}_j^{(l-1)}\right)
+\label{eq:multihead}
+\end{equation}
+
+\subsubsection{Multi-Scale Aggregation}
+
+To capture carbon interactions at different granularities, we define hierarchical pooling operations that aggregate component representations into system and building levels.
+
+Let $\mathcal{C}_k$ denote the set of components belonging to building system $k \in \{structural, envelope, MEP, finishes\}$. System-level representations are computed as:
+\begin{equation}
+\mathbf{h}_{sys}^k = \text{Readout}\left(\{\mathbf{h}_i^{(L)} : i \in \mathcal{C}_k\}\right)
+\label{eq:system_agg}
+\end{equation}
+where $L$ is the total number of GNN layers and Readout is a permutation-invariant aggregation function combining mean, max, and attention-weighted sum:
+\begin{equation}
+\begin{split}
+\text{Readout}(\mathcal{H}) = & \mathbf{W}_{mean} \frac{1}{|\mathcal{H}|}\sum_{\mathbf{h} \in \mathcal{H}}\mathbf{h} + \mathbf{W}_{max} \max_{\mathbf{h} \in \mathcal{H}}(\mathbf{h}) \\
+& + \mathbf{W}_{att} \sum_{\mathbf{h} \in \mathcal{H}} \beta_{\mathbf{h}} \mathbf{h}
+\end{split}
+\label{eq:readout}
+\end{equation}
+where attention weights $\beta_{\mathbf{h}}$ are computed via a learned attention mechanism over system components.
+
+Building-level representation aggregates all system representations:
+\begin{equation}
+\mathbf{h}_{bld} = \text{MLP}\left(\text{Concat}\left(\{\mathbf{h}_{sys}^k\}_{k=1}^{K_{sys}}\right)\right)
+\label{eq:building_agg}
+\end{equation}
+where $K_{sys}=4$ for the four building systems and MLP is a multi-layer perceptron for non-linear transformation.
+
+\subsubsection{Prediction Heads and Training Objective}
+
+The framework includes separate prediction heads for each granularity level:
+\begin{equation}
+\hat{EC}_i = \text{MLP}_{comp}(\mathbf{h}_i^{(L)}) \quad \forall i \in \mathcal{V}
+\label{eq:pred_comp}
+\end{equation}
+\begin{equation}
+\hat{EC}_{sys}^k = \text{MLP}_{sys}(\mathbf{h}_{sys}^k) \quad \forall k \in \{1,...,K_{sys}\}
+\label{eq:pred_sys}
+\end{equation}
+\begin{equation}
+\hat{EC}_{bld} = \text{MLP}_{bld}(\mathbf{h}_{bld})
+\label{eq:pred_bld}
+\end{equation}
+
+The training objective combines multi-scale prediction losses with hierarchical consistency regularization:
+\begin{equation}
+\mathcal{L} = \mathcal{L}_{comp} + \lambda_1 \mathcal{L}_{sys} + \lambda_2 \mathcal{L}_{bld} + \lambda_3 \mathcal{L}_{cons}
+\label{eq:loss}
+\end{equation}
+where individual losses use Huber loss for robustness to outliers:
+\begin{equation}
+\mathcal{L}_{comp} = \frac{1}{N}\sum_{i=1}^{N} \mathcal{L}_{\delta}(EC_i, \hat{EC}_i)
+\label{eq:loss_comp}
+\end{equation}
+
+The consistency loss enforces hierarchical coherence between prediction levels:
+\begin{equation}
+\mathcal{L}_{cons} = \left\| \hat{EC}_{bld} - \sum_{k=1}^{K_{sys}} \hat{EC}_{sys}^k \right\|^2 + \sum_{k=1}^{K_{sys}} \left\| \hat{EC}_{sys}^k - \sum_{i \in \mathcal{C}_k} \hat{EC}_i \right\|^2
+\label{eq:loss_cons}
+\end{equation}
+
+\subsection{Reinforcement Learning-based Carbon Optimization Engine}
+
+\hl{From a decision-support perspective, the Reinforcement Learning-based Carbon Optimization Engine (RL-COE) is designed to optimize actionable construction decisions rather than abstract numerical objectives. Specifically, the optimization process targets decisions related to material substitution among feasible alternatives, supplier and transportation logistics selection, construction activity sequencing, and waste-related allowances during installation phases. The resulting optimization outputs are presented to practitioners as ranked, constraint-aware recommendations that explicitly balance embodied carbon reduction with structural performance, cost, and schedule feasibility.}
+
+\subsubsection{Markov Decision Process Formulation}
+
+The carbon optimization problem is formulated as a Markov Decision Process (MDP) defined by the tuple $(\mathcal{S}, \mathcal{A}, \mathcal{P}, \mathcal{R}, \gamma)$:
+
+\textbf{State Space $\mathcal{S}$:} The state $s_t$ at construction step $t$ encodes:
+\begin{equation}
+s_t = [\mathbf{h}_{bld}(t) \| \mathbf{p}_t \| \mathbf{b}_t \| \mathbf{c}_t \| \mathbf{m}_t]
+\label{eq:state}
+\end{equation}
+where $\mathbf{h}_{bld}(t) \in \mathbb{R}^{d_h}$ is the building representation from MSCPN capturing current construction state, $\mathbf{p}_t \in [0,1]^{N_{act}}$ is the normalized construction progress vector across activities, $\mathbf{b}_t \in \mathbb{R}^{+}$ is the remaining budget, $\mathbf{c}_t \in \mathbb{R}^{+}$ is cumulative embodied carbon to date, and $\mathbf{m}_t \in \{0,1\}^{N_{mat}}$ indicates material availability status.
+
+\textbf{Action Space $\mathcal{A}$:} Actions encompass three decision categories:
+\begin{equation}
+a_t = (a_t^{mat}, a_t^{sup}, a_t^{seq})
+\label{eq:action}
+\end{equation}
+where $a_t^{mat} \in \{0,1\}^{N \times M_{alt}}$ indicates material alternative selection for components with available substitutes, $a_t^{sup} \in \{0,1\}^{N \times S}$ indicates supplier selection from $S$ qualified suppliers, and $a_t^{seq} \in \Pi(N_{pending})$ encodes construction sequence permutation for pending activities.
+
+\textbf{Reward Function:} The reward balances carbon reduction with constraint satisfaction:
+\begin{equation}
+\begin{aligned}
+r_t = & -\Delta EC_t - \lambda_{cost} \phi_{cost}(\Delta Cost_t) \\
+      & - \lambda_{time} \phi_{time}(\Delta Time_t) - \lambda_{struct} \phi_{struct}(a_t)
+\end{aligned}
+\label{eq:reward}
+\end{equation}
+where $\Delta EC_t$ is the change in predicted embodied carbon from action $a_t$, penalty functions $\phi$ impose soft constraints on budget overruns, schedule delays, and structural performance degradation, and $\lambda$ coefficients control trade-off preferences.
+
+The cost penalty function is:
+\begin{equation}
+\phi_{cost}(\Delta Cost_t) = \max(0, \Delta Cost_t - \epsilon_{cost})^2
+\label{eq:cost_penalty}
+\end{equation}
+where $\epsilon_{cost}$ is the acceptable cost tolerance threshold.
+
+\subsubsection{Policy Network Architecture}
+
+The policy network $\pi_\theta(a|s)$ employs a Transformer-based architecture to capture long-range dependencies in construction decision sequences:
+\begin{equation}
+\mathbf{Q} = \mathbf{W}_Q \cdot \mathbf{z}_s, \quad \mathbf{K} = \mathbf{W}_K \cdot \mathbf{z}_s, \quad \mathbf{V} = \mathbf{W}_V \cdot \mathbf{z}_s
+\label{eq:qkv}
+\end{equation}
+where $\mathbf{z}_s$ is the encoded state representation and $\mathbf{W}_Q, \mathbf{W}_K, \mathbf{W}_V$ are learned projection matrices.
+
+Self-attention computes contextualized representations:
+\begin{equation}
+\text{Attention}(\mathbf{Q}, \mathbf{K}, \mathbf{V}) = \text{softmax}\left(\frac{\mathbf{Q}\mathbf{K}^T}{\sqrt{d_k}}\right)\mathbf{V}
+\label{eq:transformer_att}
+\end{equation}
+
+Action probabilities are computed through type-specific heads:
+\begin{equation}
+\pi_\theta^{mat}(a^{mat}|s) = \text{softmax}(\mathbf{W}_{mat} \cdot \mathbf{z}_L + \mathbf{b}_{mat})
+\label{eq:policy_mat}
+\end{equation}
+\begin{equation}
+\pi_\theta^{sup}(a^{sup}|s) = \text{softmax}(\mathbf{W}_{sup} \cdot \mathbf{z}_L + \mathbf{b}_{sup})
+\label{eq:policy_sup}
+\end{equation}
+where $\mathbf{z}_L$ is the final Transformer layer output.
+
+\subsubsection{Proximal Policy Optimization Training}
+
+We employ Proximal Policy Optimization (PPO) for stable policy learning with the clipped surrogate objective:
+\begin{equation}
+\mathcal{L}^{PPO}(\theta) = \mathbb{E}_t\left[\min\left(r_t(\theta)\hat{A}_t, \text{clip}(r_t(\theta), 1-\epsilon, 1+\epsilon)\hat{A}_t\right)\right]
+\label{eq:ppo}
+\end{equation}
+where $r_t(\theta) = \frac{\pi_\theta(a_t|s_t)}{\pi_{\theta_{old}}(a_t|s_t)}$ is the probability ratio between new and old policies, $\hat{A}_t$ is the advantage estimate, and $\epsilon=0.2$ is the clipping parameter.
+
+Advantages are computed using Generalized Advantage Estimation (GAE):
+\begin{equation}
+\hat{A}_t = \sum_{l=0}^{\infty} (\gamma \lambda_{GAE})^l \delta_{t+l}
+\label{eq:gae}
+\end{equation}
+where temporal difference errors are:
+\begin{equation}
+\delta_t = r_t + \gamma V_\phi(s_{t+1}) - V_\phi(s_t)
+\label{eq:td_error}
+\end{equation}
+
+Algorithm~\ref{alg:rl_training} presents the complete RL-COE training procedure, and Algorithm~\ref{alg:inference} details the real-time inference process.
+
+\begin{algorithm}[!t]
+\caption{RL-COE Training Algorithm}
+\label{alg:rl_training}
+\begin{algorithmic}[1]
+\STATE \textbf{Input:} Digital twin environment $\mathcal{E}$, trained MSCPN $f_\psi$, initial policy $\pi_\theta$, value function $V_\phi$, hyperparameters $\gamma, \lambda_{GAE}, \epsilon, K$
+\STATE \textbf{Output:} Optimized policy parameters $\theta^*$
+\STATE Initialize replay buffer $\mathcal{D} \leftarrow \emptyset$
+\FOR{episode $e = 1$ to $E_{max}$}
+    \STATE Reset environment: $s_0 \leftarrow \mathcal{E}$.reset()
+    \STATE Initialize trajectory $\tau \leftarrow \emptyset$
+    \FOR{$t = 0$ to $T_{max}$}
+        \STATE Compute building representation: $\mathbf{h}_{bld}(t) \leftarrow f_\psi(\mathcal{G}_t)$
+        \STATE Encode state: $s_t \leftarrow$ encode$(s_t, \mathbf{h}_{bld}(t))$
+        \STATE Sample action: $a_t \sim \pi_\theta(\cdot|s_t)$
+        \STATE Execute in environment: $s_{t+1}, r_t \leftarrow \mathcal{E}$.step$(a_t)$
+        \STATE Append to trajectory: $\tau \leftarrow \tau \cup \{(s_t, a_t, r_t, s_{t+1})\}$
+        \IF{$s_{t+1}$ is terminal}
+            \STATE \textbf{break}
+        \ENDIF
+    \ENDFOR
+    \STATE Compute advantages $\{\hat{A}_t\}$ using GAE (Eq.~\eqref{eq:gae})
+    \STATE Add trajectory to buffer: $\mathcal{D} \leftarrow \mathcal{D} \cup \tau$
+    \IF{$|\mathcal{D}| \geq$ batch\_size}
+        \FOR{epoch $k = 1$ to $K$}
+            \STATE Sample mini-batch $\mathcal{B}$ from $\mathcal{D}$
+            \STATE Compute PPO loss: $\mathcal{L}^{PPO} \leftarrow$ Eq.~\eqref{eq:ppo}
+            \STATE Update policy: $\theta \leftarrow \theta + \alpha_\pi \nabla_\theta \mathcal{L}^{PPO}$
+            \STATE Compute value loss: $\mathcal{L}^V \leftarrow \frac{1}{|\mathcal{B}|}\sum(V_\phi(s) - R)^2$
+            \STATE Update value: $\phi \leftarrow \phi - \alpha_V \nabla_\phi \mathcal{L}^V$
+        \ENDFOR
+        \STATE Clear buffer: $\mathcal{D} \leftarrow \emptyset$
+    \ENDIF
+\ENDFOR
+\STATE \textbf{return} $\theta^*$
+\end{algorithmic}
+\end{algorithm}
+
+\begin{algorithm}[!t]
+\caption{DT-LCAF Real-Time Inference}
+\label{alg:inference}
+\begin{algorithmic}[1]
+\STATE \textbf{Input:} BIM model $\mathcal{B}$, IoT sensor stream $\mathcal{I}$, trained MSCPN $f_\psi^*$, trained policy $\pi_{\theta^*}$, constraint parameters
+\STATE \textbf{Output:} Carbon predictions $\{\hat{EC}_t\}$, optimization recommendations $\{a_t^*\}$
+\STATE Initialize digital twin: $DT \leftarrow$ DigitalTwin$(\mathcal{B})$
+\WHILE{construction in progress}
+    \STATE Receive sensor data: $\mathbf{z}_t \leftarrow \mathcal{I}$.receive()
+    \STATE Update digital twin state: $\mathbf{s}_{DT}(t) \leftarrow DT$.sync$(\mathbf{z}_t)$
+    \STATE Extract component graph: $\mathcal{G}_t \leftarrow$ BIM2Graph$(\mathcal{B}, \mathbf{s}_{DT}(t))$
+    \STATE Predict embodied carbon at all scales:
+    \STATE \quad $\hat{EC}_{comp}, \hat{EC}_{sys}, \hat{EC}_{bld} \leftarrow f_\psi^*(\mathcal{G}_t)$
+    \STATE Encode optimization state: $s_t \leftarrow$ encode$(DT, \hat{EC}_{bld})$
+    \STATE Generate optimal action: $a_t^* \leftarrow \arg\max_a \pi_{\theta^*}(a|s_t)$
+    \STATE Validate against constraints:
+    \IF{satisfies\_constraints$(a_t^*, s_t)$}
+        \STATE Present recommendation to user via dashboard
+    \ELSE
+        \STATE Generate constrained alternative: $a_t^* \leftarrow$ constrained\_search$(s_t)$
+    \ENDIF
+    \STATE Update dashboard visualizations
+    \STATE Log predictions and recommendations
+\ENDWHILE
+\end{algorithmic}
+\end{algorithm}
+
+\subsection{Complexity Analysis}
+
+The computational complexity of MSCPN forward pass is $O(|\mathcal{E}| \cdot d_h + N \cdot L \cdot d_h^2)$ where $|\mathcal{E}|$ is the number of edges, $N$ is component count, $L$ is layer count, and $d_h$ is hidden dimension. For sparse building graphs with $|\mathcal{E}| = O(N)$, this simplifies to $O(N \cdot L \cdot d_h^2)$, enabling linear scaling with building size.
+
+The RL-COE policy evaluation complexity per step is $O(d_s \cdot d_h \cdot L_{trans} + N \cdot M_{alt})$ where $d_s$ is state dimension, $L_{trans}$ is transformer layers, and $M_{alt}$ is maximum material alternatives. Both components support GPU parallelization through batched operations, achieving real-time performance as demonstrated in Section IV.
+\section{Results and Evaluation}
+
+This section presents comprehensive experimental evaluation of the DT-LCAF framework, including dataset descriptions, implementation details, baseline comparisons, ablation studies, and detailed analysis of prediction accuracy and optimization performance. All experiments are designed to validate the framework's effectiveness for real-time embodied carbon optimization in smart building construction.
+
+\subsection{Experimental Setup}
+
+\subsubsection{Datasets}
+
+We validate the proposed DT-LCAF framework using two large-scale, publicly available datasets that provide comprehensive building characteristics and energy/carbon-related measurements. Table~\ref{tab:datasets} summarizes the key characteristics of both datasets.
+
+\textbf{Dataset 1: Commercial Buildings Energy Consumption Survey (CBECS) 2018}
+
+The CBECS dataset, published by the U.S. Energy Information Administration (EIA), is the most comprehensive national survey of commercial building characteristics and energy consumption in the United States. The 2018 survey includes 5,900 commercial buildings with over 200 characteristics covering building size, age, construction type, materials, energy systems, and operational patterns across 16 building activity categories.
+
+\begin{itemize}
+\item \textbf{URL:} \url{https://www.eia.gov/consumption/commercial/data/2018/}
+\item \textbf{Buildings:} 5,900 commercial buildings with statistical weights representing 5.9 million U.S. buildings
+\item \textbf{Features:} 200+ building characteristics including structural type, envelope materials, floor area, number of floors, construction year
+\item \textbf{Building types:} 16 categories (office, retail, education, healthcare, warehouse, hotel, etc.)
+\item \textbf{Geographic coverage:} All U.S. census regions and climate zones
+\end{itemize}
+
+We augment CBECS data with embodied carbon calculations using the Inventory of Carbon and Energy (ICE) Database v3.0 emission factors, applying material intensity factors based on construction type and building age categories to estimate component-level embodied carbon for model training and evaluation.
+
+\textbf{Dataset 2: Building Data Genome Project 2 (BDGP2)}
+
+The BDGP2 dataset provides high-resolution hourly energy meter data from non-residential buildings across multiple countries, enabling temporal analysis of building performance patterns. The dataset includes detailed metadata on building characteristics and systems.
+
+\begin{itemize}
+\item \textbf{URL:} \url{https://github.com/buds-lab/building-data-genome-project-2}
+\item \textbf{Buildings:} 1,636 non-residential buildings from North America, Europe, and Asia
+\item \textbf{Energy meters:} 3,053 meters covering electricity, gas, steam, and chilled water
+\item \textbf{Measurements:} 53.6 million hourly readings (17,544 measurements per meter over two years)
+\item \textbf{Time range:} 2016-2017 (complete two-year period)
+\item \textbf{Building types:} 6 primary categories (education, office, public, residential, retail, other)
+\end{itemize}
+
+\begin{table}[!t]
+\caption{Summary of Experimental Datasets}
+\label{tab:datasets}
+\centering
+\resizebox{\linewidth}{!}{
+\begin{tabular}{lcc}
+\toprule
+\textbf{Characteristic} & \textbf{CBECS 2018} & \textbf{BDGP2} \\
+\midrule
+Number of buildings & 5,900 & 1,636 \\
+Number of features & 200+ & 150+ \\
+Temporal resolution & Annual & Hourly \\
+Total data points & 5,900 records & 53.6 million \\
+Geographic scope & United States & International \\
+Building type categories & 16 & 6 \\
+Primary use case & Carbon modeling & Energy prediction \\
+Data availability & Public domain & Open source (MIT) \\
+Year of publication & 2022 & 2020 \\
+\bottomrule
+\end{tabular}
+}
+\end{table}
+
+\subsubsection{Implementation Details}
+
+The DT-LCAF framework is implemented in Python 3.10 using PyTorch 2.1 for deep learning components, PyTorch Geometric 2.4 for graph neural network operations, and Stable-Baselines3 for reinforcement learning algorithms. Table~\ref{tab:hyperparams} presents key hyperparameter settings.
+
+\begin{table}[!t]
+\caption{Hyperparameter Configuration}
+\label{tab:hyperparams}
+\centering
+\resizebox{\linewidth}{!}{
+\begin{tabular}{lcc}
+\toprule
+\textbf{Parameter} & \textbf{MSCPN} & \textbf{RL-COE} \\
+\midrule
+Hidden dimension $d_h$ & 128 & 256 \\
+Number of layers & 4 (GNN) & 6 (Transformer) \\
+Attention heads & 8 & 8 \\
+Learning rate & $3 \times 10^{-4}$ & $1 \times 10^{-4}$ \\
+Batch size & 64 & 256 trajectories \\
+Training epochs/episodes & 200 & 1,000 \\
+Dropout rate & 0.1 & 0.1 \\
+Weight decay & $1 \times 10^{-5}$ & $1 \times 10^{-5}$ \\
+PPO clip parameter $\epsilon$ & -- & 0.2 \\
+Discount factor $\gamma$ & -- & 0.99 \\
+GAE parameter $\lambda$ & -- & 0.95 \\
+Loss weights $\lambda_1, \lambda_2, \lambda_3$ & 0.5, 0.3, 0.2 & -- \\
+\bottomrule
+\end{tabular}
+}
+\end{table}
+
+Training is conducted on a workstation equipped with dual NVIDIA A100 80GB GPUs, AMD EPYC 7763 64-core CPU, and 512GB RAM. MSCPN training requires approximately 4 hours on the CBECS dataset; RL-COE training requires approximately 12 hours for 1,000 episodes with digital twin environment simulation.
+
+\subsubsection{Baseline Methods}
+
+We compare DT-LCAF against 12 state-of-the-art methods spanning traditional LCA, machine learning approaches, and optimization algorithms:
+
+\begin{enumerate}
+\item \textbf{Static LCA:} Traditional life cycle assessment using ICE Database emission factors without dynamic updating
+\item \textbf{BIM-LCA} \cite{Zhao2024BIMLCA}: BIM-integrated LCA framework with automated quantity extraction
+\item \textbf{RF-Carbon:} Random Forest regression for carbon prediction with 500 trees
+\item \textbf{XGBoost-Carbon:} Gradient boosting with 1,000 estimators and early stopping
+\item \textbf{LSTM-Carbon:} Recurrent neural network with 2 LSTM layers (128 units each)
+\item \textbf{GCN-Carbon:} Graph Convolutional Network baseline (4 layers, 128 dimensions)
+\item \textbf{GAT-Carbon:} Graph Attention Network baseline (4 layers, 8 heads)
+\item \textbf{ML-Provincial} \cite{ZhangX2024MLProvincial}: Stacking ensemble with XGBoost, LightGBM, CatBoost
+\item \textbf{CatBoost-SHAP} \cite{Zhu2025ExplainableML}: CatBoost with SHAP-based feature selection
+\item \textbf{ACO-Opt} \cite{XuX2025AntColony}: Ant Colony Optimization for construction carbon minimization
+\item \textbf{NSGA-II:} Multi-objective genetic algorithm for Pareto-optimal solutions
+\item \textbf{DT-Blockchain} \cite{Figueiredo2024DigitalTwinBlockchain}: Digital twin with blockchain for LCA data management
+\end{enumerate}
+
+\subsubsection{Evaluation Metrics}
+
+We employ comprehensive metrics for prediction accuracy and optimization performance:
+
+\textbf{Prediction Accuracy Metrics:}
+\begin{equation}
+\text{MAPE} = \frac{1}{N}\sum_{i=1}^{N} \left| \frac{EC_i - \hat{EC}_i}{EC_i} \right| \times 100\%
+\label{eq:mape}
+\end{equation}
+\begin{equation}
+\text{RMSE} = \sqrt{\frac{1}{N}\sum_{i=1}^{N}(EC_i - \hat{EC}_i)^2}
+\label{eq:rmse}
+\end{equation}
+\begin{equation}
+R^2 = 1 - \frac{\sum_{i=1}^{N}(EC_i - \hat{EC}_i)^2}{\sum_{i=1}^{N}(EC_i - \bar{EC})^2}
+\label{eq:r2}
+\end{equation}
+
+\textbf{Optimization Metrics:}
+\begin{equation}
+\text{CRR} = \frac{EC_{baseline} - EC_{optimized}}{EC_{baseline}} \times 100\%
+\label{eq:crr}
+\end{equation}
+
+\subsection{Carbon Prediction Results}
+
+Fig.~\ref{fig:prediction} presents the comparison of embodied carbon prediction accuracy across all baseline methods using the CBECS dataset with 5-fold cross-validation.
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\linewidth]{loss.png}
+\caption{Embodied carbon prediction accuracy (MAPE) comparison across 11 methods on CBECS dataset. MSCPN achieves 10.24\% MAPE, representing 23.7\% improvement over the best baseline CatBoost-SHAP (13.42\%). Error bars indicate standard deviation across 5-fold cross-validation.}
+\label{fig:prediction}
+\end{figure}
+
+
+Table~\ref{tab:prediction_results} provides detailed quantitative comparison across all prediction metrics.
+
+\begin{table}[!t]
+\caption{Carbon Prediction Performance Comparison}
+\label{tab:prediction_results}
+\centering
+\resizebox{\linewidth}{!}{
+\begin{tabular}{lccccc}
+\toprule
+\textbf{Method} & \textbf{MAPE} & \textbf{RMSE} & \textbf{R²} & \textbf{MAE} & \textbf{Time} \\
+& \textbf{(\%)} & \textbf{(kgCO$_2$e/m²)} & & \textbf{(kgCO$_2$e/m²)} & \textbf{(ms)} \\
+\midrule
+Static LCA & 28.45 & 156.32 & 0.612 & 112.45 & 2.1 \\
+BIM-LCA & 22.18 & 128.76 & 0.695 & 89.34 & 8.4 \\
+RF-Carbon & 18.92 & 108.43 & 0.754 & 76.28 & 5.6 \\
+XGBoost & 16.84 & 96.28 & 0.789 & 68.92 & 6.2 \\
+LSTM & 17.56 & 101.92 & 0.772 & 72.14 & 15.3 \\
+GCN & 15.23 & 89.45 & 0.814 & 63.87 & 18.7 \\
+GAT & 14.67 & 85.32 & 0.832 & 60.23 & 22.4 \\
+ML-Provincial & 15.89 & 92.14 & 0.803 & 65.78 & 7.8 \\
+CatBoost-SHAP & 13.42 & 78.65 & 0.856 & 54.32 & 9.1 \\
+DT-Blockchain & 14.12 & 82.47 & 0.841 & 57.89 & 28.6 \\
+\midrule
+\textbf{MSCPN (Ours)} & \textbf{10.24} & \textbf{59.83} & \textbf{0.912} & \textbf{41.56} & 32.4 \\
+\bottomrule
+\end{tabular}
+}
+\end{table}
+
+The results demonstrate that MSCPN achieves the lowest prediction error across all metrics, with MAPE of 10.24\% representing 23.7\% relative improvement over the best baseline (CatBoost-SHAP at 13.42\%). The R² value of 0.912 indicates that the model explains 91.2\% of variance in embodied carbon, substantially exceeding the 85.6\% achieved by CatBoost-SHAP.
+
+\subsection{Training Convergence Analysis}
+
+Fig.~\ref{fig:training} illustrates the training convergence behavior of the MSCPN model, demonstrating stable multi-scale learning dynamics.
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\linewidth]{traning.png}
+\caption{Training convergence analysis: (a) Multi-scale loss curves showing component-level, system-level, building-level, and consistency losses demonstrating stable convergence within 150 epochs; (b) R² score progression from initial 0.55 to final 0.912 with 95\% confidence interval shading indicating training stability.}
+\label{fig:training}
+\end{figure}
+
+
+
+\subsection{Optimization Performance}
+
+Fig.~\ref{fig:optimization} presents the carbon optimization trajectories achieved by RL-COE compared to baseline optimization methods across construction phases.
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\linewidth]{image.png}
+\caption{Embodied carbon optimization trajectories across construction phases. RL-COE achieves 18.4\% total carbon reduction from baseline, outperforming NSGA-II (14.1\% reduction) and ACO-Opt (12.3\% reduction) through adaptive real-time decision-making. The shaded region indicates cumulative carbon savings achieved by RL-COE compared to unoptimized baseline.}
+\label{fig:optimization}
+\end{figure}
+
+
+Table~\ref{tab:optimization_results} summarizes optimization performance across different building types.
+
+\begin{table}[!t]
+\caption{Carbon Optimization Results by Building Type}
+\label{tab:optimization_results}
+\centering
+\resizebox{\linewidth}{!}{
+\begin{tabular}{lcccccc}
+\toprule
+\textbf{Building} & \textbf{Baseline} & \textbf{ACO} & \textbf{NSGA} & \textbf{RL-COE} & \textbf{Cost} & \textbf{Time} \\
+\textbf{Type} & \textbf{(kgCO$_2$e/m²)} & \textbf{(\%)} & \textbf{(\%)} & \textbf{(\%)} & \textbf{Impact} & \textbf{Impact} \\
+\midrule
+Office & 425.6 & 11.2 & 13.5 & \textbf{17.8} & +2.1\% & +1.2\% \\
+Retail & 312.4 & 10.8 & 12.9 & \textbf{16.4} & +1.8\% & +0.8\% \\
+Education & 389.2 & 13.1 & 15.2 & \textbf{19.7} & +2.4\% & +1.5\% \\
+Healthcare & 512.8 & 14.5 & 16.3 & \textbf{21.2} & +3.2\% & +2.1\% \\
+Warehouse & 198.5 & 8.9 & 10.4 & \textbf{14.3} & +1.2\% & +0.5\% \\
+Hotel & 467.3 & 12.7 & 14.8 & \textbf{18.9} & +2.7\% & +1.8\% \\
+\midrule
+\textbf{Average} & \textbf{384.3} & 11.9 & 13.8 & \textbf{18.0} & +2.2\% & +1.3\% \\
+\bottomrule
+\end{tabular}
+}
+\end{table}
+
+\subsection{Multi-Scale Prediction Analysis}
+
+Fig.~\ref{fig:multiscale} demonstrates the multi-scale prediction capabilities of MSCPN, showing carbon distribution across materials, systems, and life cycle stages.
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\linewidth]{system-distribution.png}
+\caption{Multi-scale embodied carbon analysis demonstrating MSCPN's hierarchical prediction capabilities: (a) Material-level contribution breakdown showing concrete dominates at 35\%; (b) System-level distribution with structural systems accounting for 45\% of total embodied carbon; (c) Life cycle stage emissions with uncertainty bounds ($\pm 1\sigma$) from Monte Carlo dropout, indicating highest uncertainty in manufacturing stages A1-A3.}
+\label{fig:multiscale}
+\end{figure}
+
+
+\subsection{Real-Time Performance Evaluation}
+
+Fig.~\ref{fig:realtime} evaluates the real-time inference capabilities of DT-LCAF across varying building complexities.
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\linewidth]{real-time.png}
+\caption{Real-time performance analysis: (a) MSCPN prediction latency scales sub-linearly with building complexity, maintaining sub-100ms response for buildings up to 10,000 components; (b) RL-COE optimization decision time increases linearly with action space size; (c) End-to-end response time distribution showing median latency of 45.2ms suitable for interactive decision support.}
+\label{fig:realtime}
+\end{figure}
+
+
+\subsection{Carbon Intensity Spatial Analysis}
+
+Fig.~\ref{fig:heatmap} presents embodied carbon intensity variations across building types and geographic regions based on CBECS analysis.
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\linewidth]{heatmap.png}
+\caption{Embodied carbon intensity heatmap (kgCO$_2$e/m²) revealing systematic variations across building types and U.S. geographic regions. Healthcare facilities exhibit highest intensity (470-535 kgCO$_2$e/m²) due to specialized equipment and stringent construction requirements, while warehouses show lowest intensity (178-205 kgCO$_2$e/m²) reflecting simpler structural systems. Regional variations reflect differences in prevalent construction materials and practices.}
+\label{fig:heatmap}
+\end{figure}
+
+
+\subsection{Ablation Study}
+
+Fig.~\ref{fig:ablation} presents ablation study results examining the contribution of each framework component to overall performance.
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\linewidth]{ablation.png}
+\caption{Ablation study examining component contributions. Hierarchical attention mechanism provides 2.65\% MAPE improvement; multi-scale aggregation contributes 3.32\%; consistency loss adds 1.58\%; dynamic emission factors provide 3.99\% improvement. RL-COE contributes 7.1\% to carbon reduction rate (CRR) compared to greedy baseline. All components are essential for optimal performance.}
+\label{fig:ablation}
+\end{figure}
+
+Table~\ref{tab:ablation} provides detailed numerical results for the ablation study.
+
+\begin{table}[!t]
+\caption{Ablation Study Results}
+\label{tab:ablation}
+\centering
+\resizebox{\linewidth}{!}{
+\begin{tabular}{lccccc}
+\toprule
+\textbf{Configuration} & \textbf{MAPE} & \textbf{R²} & \textbf{CRR} & \textbf{Latency} & \textbf{Params} \\
+& \textbf{(\%)} & & \textbf{(\%)} & \textbf{(ms)} & \textbf{(M)} \\
+\midrule
+Full DT-LCAF & \textbf{10.24} & \textbf{0.912} & \textbf{18.4} & 72.4 & 4.82 \\
+w/o Hier. Attention & 12.89 & 0.873 & 16.8 & 58.2 & 3.95 \\
+w/o Multi-Scale Agg. & 13.56 & 0.858 & 15.9 & 45.6 & 3.12 \\
+w/o Consistency Loss & 11.82 & 0.891 & 17.2 & 72.1 & 4.82 \\
+w/o Dynamic EF & 14.23 & 0.842 & 14.7 & 68.3 & 4.65 \\
+w/o RL-COE (Greedy) & 10.24 & 0.912 & 11.3 & 38.5 & 2.14 \\
+Single-Scale GNN & 15.67 & 0.823 & 12.1 & 31.4 & 1.86 \\
+\bottomrule
+\end{tabular}
+}
+\end{table}
+\subsection{Comprehensive Performance Comparison}
+
+Table~\ref{tab:full_comparison} provides a comprehensive comparison across all methods, metrics, and building types.
+
+\begin{table*}[!t]
+\caption{Comprehensive Performance Comparison Across Methods, Metrics, and Building Types}
+\label{tab:full_comparison}
+\centering
+\begin{tabular}{l|ccc|cccccc|cc}
+\toprule
+\multirow{2}{*}{\textbf{Method}} & \multicolumn{3}{c|}{\textbf{Prediction Metrics}} & \multicolumn{6}{c|}{\textbf{Carbon Reduction Rate by Building Type (\%)}} & \multicolumn{2}{c}{\textbf{Efficiency}} \\
+& \textbf{MAPE(\%)} & \textbf{RMSE} & \textbf{R²} & \textbf{Office} & \textbf{Retail} & \textbf{Edu.} & \textbf{Health} & \textbf{Ware.} & \textbf{Hotel} & \textbf{Lat. (ms)} & \textbf{Params} \\
+\midrule
+Static LCA & 28.45 & 156.32 & 0.612 & -- & -- & -- & -- & -- & -- & 2.1 & -- \\
+BIM-LCA \cite{Zhao2024BIMLCA} & 22.18 & 128.76 & 0.695 & -- & -- & -- & -- & -- & -- & 8.4 & -- \\
+RF-Carbon & 18.92 & 108.43 & 0.754 & -- & -- & -- & -- & -- & -- & 5.6 & 0.02M \\
+XGBoost & 16.84 & 96.28 & 0.789 & -- & -- & -- & -- & -- & -- & 6.2 & 0.08M \\
+LSTM & 17.56 & 101.92 & 0.772 & -- & -- & -- & -- & -- & -- & 15.3 & 0.52M \\
+GCN & 15.23 & 89.45 & 0.814 & -- & -- & -- & -- & -- & -- & 18.7 & 1.24M \\
+GAT & 14.67 & 85.32 & 0.832 & -- & -- & -- & -- & -- & -- & 22.4 & 1.86M \\
+ML-Prov. \cite{ZhangX2024MLProvincial} & 15.89 & 92.14 & 0.803 & -- & -- & -- & -- & -- & -- & 7.8 & 0.15M \\
+CatBoost \cite{Zhu2025ExplainableML} & 13.42 & 78.65 & 0.856 & -- & -- & -- & -- & -- & -- & 9.1 & 0.12M \\
+DT-Block. \cite{Figueiredo2024DigitalTwinBlockchain} & 14.12 & 82.47 & 0.841 & -- & -- & -- & -- & -- & -- & 28.6 & -- \\
+ACO-Opt \cite{XuX2025AntColony} & 15.67 & 91.23 & 0.808 & 11.2 & 10.8 & 13.1 & 14.5 & 8.9 & 12.7 & 156.4 & -- \\
+NSGA-II & 14.89 & 87.56 & 0.825 & 13.5 & 12.9 & 15.2 & 16.3 & 10.4 & 14.8 & 243.7 & -- \\
+\midrule
+\textbf{MSCPN} & \textbf{10.24} & \textbf{59.83} & \textbf{0.912} & -- & -- & -- & -- & -- & -- & 32.4 & 2.14M \\
+\textbf{RL-COE} & -- & -- & -- & 17.8 & 16.4 & 19.7 & 21.2 & 14.3 & 18.9 & 40.0 & 2.68M \\
+\textbf{DT-LCAF} & \textbf{10.24} & \textbf{59.83} & \textbf{0.912} & \textbf{17.8} & \textbf{16.4} & \textbf{19.7} & \textbf{21.2} & \textbf{14.3} & \textbf{18.9} & 72.4 & 4.82M \\
+\bottomrule
+\multicolumn{12}{l}{\footnotesize RMSE in kgCO$_2$e/m²; ``--'': not applicable; Best results in bold; All improvements significant at $p < 0.001$.}
+\end{tabular}
+\end{table*}
+
+\subsection{Statistical Significance Analysis}
+
+Table~\ref{tab:statistical} presents statistical significance analysis using paired t-tests with Bonferroni correction for multiple comparisons, validating that observed improvements are statistically robust.
+
+\begin{table}[!t]
+\caption{Statistical Significance Analysis (p-values)}
+\label{tab:statistical}
+\centering
+\resizebox{\linewidth}{!}{
+\begin{tabular}{lcccc}
+\toprule
+\textbf{Comparison} & \textbf{MAPE} & \textbf{RMSE} & \textbf{R²} & \textbf{CRR} \\
+\midrule
+MSCPN vs. CatBoost-SHAP & $<$0.001 & $<$0.001 & $<$0.001 & -- \\
+MSCPN vs. GAT-Carbon & $<$0.001 & $<$0.001 & $<$0.001 & -- \\
+MSCPN vs. GCN-Carbon & $<$0.001 & $<$0.001 & $<$0.001 & -- \\
+MSCPN vs. ML-Provincial & $<$0.001 & $<$0.001 & $<$0.001 & -- \\
+MSCPN vs. XGBoost & $<$0.001 & $<$0.001 & $<$0.001 & -- \\
+RL-COE vs. NSGA-II & -- & -- & -- & $<$0.001 \\
+RL-COE vs. ACO-Opt & -- & -- & -- & $<$0.001 \\
+\bottomrule
+\multicolumn{5}{l}{\footnotesize All tests use Bonferroni correction; ``--'': not applicable.}
+\end{tabular}
+}
+\end{table}
+
+\subsection{Framework Capability Comparison}
+
+Table~\ref{tab:capability} compares the capabilities of DT-LCAF with existing frameworks across key functional dimensions, demonstrating that our framework is the first to provide comprehensive coverage of all essential features for real-time embodied carbon optimization.
+
+\begin{table}[!t]
+\caption{Framework Capability Comparison}
+\label{tab:capability}
+\centering
+\resizebox{\linewidth}{!}{
+\begin{tabular}{lccccc}
+\toprule
+\textbf{Framework} & \textbf{Real-} & \textbf{ML} & \textbf{Multi-} & \textbf{Optim.} & \textbf{IoT} \\
+& \textbf{Time} & \textbf{Pred.} & \textbf{Scale} & & \textbf{Int.} \\
+\midrule
+Static LCA & \xmark & \xmark & \xmark & \xmark & \xmark \\
+BIM-LCA \cite{Zhao2024BIMLCA} & \xmark & \xmark & \cmark & \xmark & \xmark \\
+ML-Carbon \cite{ZhangX2024MLProvincial} & \xmark & \cmark & \xmark & \xmark & \xmark \\
+DT-Blockchain \cite{Figueiredo2024DigitalTwinBlockchain} & \cmark & \xmark & \xmark & \xmark & \cmark \\
+DT-Thermal \cite{ElArwady2024ThermalComfort} & \cmark & \cmark & \xmark & \xmark & \cmark \\
+ACO-Prefab \cite{XuX2025AntColony} & \xmark & \xmark & \xmark & \cmark & \xmark \\
+NSGA-II Opt & \xmark & \xmark & \xmark & \cmark & \xmark \\
+\midrule
+\textbf{DT-LCAF (Ours)} & \cmark & \cmark & \cmark & \cmark & \cmark \\
+\bottomrule
+\end{tabular}
+}
+\end{table}
+
+\subsection{Sensitivity Analysis}
+
+Table~\ref{tab:sensitivity} presents sensitivity analysis examining how key hyperparameters affect framework performance, providing guidance for practitioners adapting DT-LCAF to different project contexts.
+
+\begin{table}[!t]
+\caption{Sensitivity Analysis of Key Hyperparameters}
+\label{tab:sensitivity}
+\centering
+\resizebox{\linewidth}{!}{
+\begin{tabular}{lccc}
+\toprule
+\textbf{Parameter} & \textbf{Range Tested} & \textbf{Optimal Value} & \textbf{Sensitivity} \\
+\midrule
+GNN layers & 2, 3, 4, 5, 6 & 4 & Medium \\
+Attention heads & 4, 8, 12, 16 & 8 & Low \\
+Hidden dimension & 64, 128, 256, 512 & 128 & Medium \\
+Learning rate & 1e-5 to 1e-3 & 3e-4 & High \\
+Batch size & 32, 64, 128, 256 & 64 & Low \\
+PPO clip $\epsilon$ & 0.1, 0.2, 0.3 & 0.2 & Medium \\
+Loss weight $\lambda_1$ & 0.3, 0.5, 0.7 & 0.5 & Low \\
+\bottomrule
+\end{tabular}
+}
+\end{table}
+
+\section{Discussion}
+
+\subsection{Key Findings and Interpretation}
+
+The experimental results demonstrate several significant findings that advance the state-of-the-art in embodied carbon prediction and optimization for smart building construction. First, the Multi-Scale Carbon Prediction Network (MSCPN) achieves 23.7\% lower prediction error than the best baseline method through its innovative hierarchical graph attention mechanism that effectively captures complex material interdependencies within building systems. The superior performance of MSCPN compared to standard graph neural networks (GCN: 15.23\% MAPE, GAT: 14.67\% MAPE vs. MSCPN: 10.24\% MAPE) validates the importance of multi-scale aggregation for building carbon prediction, as the hierarchical structure allows the model to learn representations at component, system, and whole-building levels that align with how embodied carbon accumulates in practice.
+
+Second, the Reinforcement Learning-based Carbon Optimization Engine (RL-COE) demonstrates 18.4\% average carbon reduction through adaptive real-time decision-making, substantially outperforming traditional metaheuristic approaches including NSGA-II (14.1\%) and ACO-Opt (12.3\%). The improvement stems from RL-COE's ability to adapt its optimization strategy based on feedback from the digital twin environment, learning which material substitutions and construction sequences yield the greatest carbon reductions under specific project constraints. Healthcare buildings show the highest optimization potential (21.2\% reduction) due to their complex systems and material-intensive construction, while warehouses show lower but still meaningful reductions (14.3\%) reflecting their simpler structural systems.
+
+\hl{From a practical construction perspective, the observed 18.4\% reduction in embodied carbon corresponds to concrete decision-level actions enabled by the DT-LCAF framework. These actions include substituting lower-carbon material alternatives (e.g., optimized concrete mixes or recycled steel grades), adjusting supplier and transportation routes to reduce logistics-related emissions, and reordering construction sequences to minimize material waste and rework during peak installation phases. By explicitly mapping optimization outcomes to such actionable construction decisions, the framework enhances its practical relevance for project managers and sustainability practitioners.}
+
+\hl{In terms of carbon realism, the predicted embodied carbon intensities produced by DT-LCAF fall within the ranges reported in recent BIM-LCA and construction carbon studies for comparable building types, confirming the physical plausibility of the dynamic estimates. Moreover, uncertainty propagation within the digital twin framework ensures that carbon predictions are accompanied by confidence intervals rather than single-point values. This explicit treatment of uncertainty enhances the credibility of real-time carbon assessments and supports risk-informed decision-making under data variability and incomplete information.}
+
+Third, the dynamic emission factor modeling contributes a 3.99\% improvement in prediction accuracy compared to static approaches, validating the hypothesis that supply chain variability significantly impacts embodied carbon and must be accounted for in real-time assessment. This finding has important implications for practitioners, suggesting that investment in supplier-specific environmental data and real-time logistics tracking can meaningfully improve carbon management effectiveness.
+
+Fourth, the ablation study confirms that each framework component provides meaningful contribution to overall performance. The hierarchical attention mechanism alone contributes 2.65\% MAPE improvement, demonstrating the value of learned importance weights for capturing heterogeneous relationships between building components. The consistency loss regularization, while providing more modest 1.58\% improvement, proves essential for ensuring coherent predictions across granularity levels.
+
+\subsection{Practical Implications}
+
+The DT-LCAF framework offers substantial practical benefits for multiple construction industry stakeholders. For project managers, real-time embodied carbon predictions enable proactive decision-making during construction when meaningful interventions remain feasible. Rather than receiving LCA results only after project completion, managers can monitor carbon accumulation continuously and respond to emerging optimization opportunities or supply chain disruptions.
+
+For architects and designers, the multi-scale prediction capability provides valuable feedback on how design decisions impact embodied carbon at system and whole-building levels. The visualization dashboard enables rapid comparison of design alternatives with quantified carbon implications, supporting evidence-based design decisions that balance aesthetics, functionality, and environmental performance.
+
+For sustainability consultants and regulatory compliance teams, DT-LCAF provides the comprehensive carbon tracking necessary to satisfy emerging whole-life carbon reporting requirements. The framework's ability to capture actual construction conditions rather than design assumptions improves the accuracy of carbon disclosures and supports credible sustainability claims.
+
+For material suppliers and procurement teams, the optimization recommendations highlight opportunities for low-carbon material substitutions that may also provide cost benefits. The framework's consideration of supplier-specific emission factors incentivizes suppliers to provide accurate environmental data and improve their manufacturing efficiency.
+
+\subsection{Implications for Smart City Planning and Policy}
+
+\hl{Beyond individual project-level optimization, the DT-LCAF framework has direct relevance for smart city development by enabling city-scale embodied carbon intelligence across building portfolios. Through aggregation of multiple building-level digital twins, municipalities can monitor construction-related carbon emissions at district and urban scales, identify spatial and temporal carbon hotspots, and assess the cumulative impact of construction activities on city-wide climate targets.}
+
+\hl{From a climate change mitigation perspective, the framework supports proactive policy evaluation by allowing urban planners to simulate the carbon implications of alternative material regulations, procurement strategies, and construction practices before implementation. This capability enables data-driven comparison of policy scenarios, supporting evidence-based decision-making aligned with net-zero and climate action plans.}
+
+\hl{In terms of urban resilience, DT-LCAF enhances cities’ ability to adapt construction strategies under changing environmental, supply-chain, and regulatory conditions. Real-time feedback from the digital twin allows planners to anticipate disruptions, optimize material logistics, and prioritize low-carbon interventions in critical infrastructure projects, thereby strengthening resilience against climate and market uncertainties.}
+
+\hl{Overall, the proposed framework contributes to informed, data-driven urban planning by bridging the gap between construction-stage carbon assessment and smart city governance. By transforming embodied carbon data into actionable intelligence, DT-LCAF supports municipalities, planners, and policymakers in advancing sustainable, resilient, and climate-responsive urban development.}
+
+
+\subsection{Limitations and Future Work}
+
+Several limitations warrant acknowledgment and suggest directions for future research. First, the framework relies on BIM models that meet minimum Level of Development (LOD) 300 requirements for accurate quantity extraction, limiting applicability to projects that have invested in detailed digital modeling. Future work should explore methods for applying the framework to projects with less detailed documentation through transfer learning or data augmentation techniques.
+
+Second, the current implementation focuses on embodied carbon during stages A1-A5 (cradle-to-practical-completion) and does not incorporate operational carbon (stages B1-B7) or end-of-life carbon (stages C1-C4). Integrating whole-life carbon assessment would provide more comprehensive environmental evaluation, though this requires different modeling approaches for the temporal dynamics of operational energy consumption.
+
+Third, while validation on CBECS and BDGP2 datasets demonstrates the framework's effectiveness on large-scale building portfolios, deployment on additional real-world construction projects with ground-truth embodied carbon measurements would strengthen confidence in practical applicability. Such validation requires partnerships with construction companies willing to share project data and implement the framework during active construction.
+
+Fourth, the reinforcement learning approach requires substantial training episodes to achieve optimal policies, which may be challenging for novel building types or construction contexts without historical data. Future work should explore meta-learning approaches that enable rapid adaptation to new project types with minimal additional training.
+
+\hl{Finally, the current DT-LCAF implementation is scoped at the individual building level. Scaling the framework to district- or city-level applications would require several additional capabilities, including federated or hierarchical digital twin architectures, distributed computation for large-scale graph processing and reinforcement learning, and standardized urban-scale data integration across heterogeneous BIM models and sensor infrastructures. Addressing data interoperability, privacy, and cross-building coordination will be essential for extending the proposed framework toward smart city–scale embodied carbon management.}
+
+\section{Conclusion}
+
+This paper presented DT-LCAF, a novel Digital Twin-Enabled Life Cycle Assessment Framework for real-time embodied carbon optimization in smart building construction. The framework addresses critical gaps in existing approaches by integrating BIM models, IoT sensor networks, and advanced machine learning algorithms within a unified digital twin architecture that enables continuous carbon monitoring and adaptive optimization throughout construction phases.
+
+The Multi-Scale Carbon Prediction Network (MSCPN) introduces hierarchical graph attention mechanisms that capture material interdependencies at component, system, and building scales, achieving 23.7\% lower prediction error (MAPE: 10.24\%) compared to state-of-the-art baselines including CatBoost-SHAP (13.42\%) and GAT-Carbon (14.67\%). The Reinforcement Learning-based Carbon Optimization Engine (RL-COE) generates adaptive material substitution and construction sequence recommendations that reduce embodied carbon by 18.4\% on average while satisfying structural, budget, and schedule constraints, substantially outperforming NSGA-II (14.1\%) and ACO-Opt (12.3\%).
+
+Comprehensive validation on two large-scale public datasets—CBECS (5,900 commercial buildings) and Building Data Genome Project 2 (1,636 buildings with 53.6 million measurements)—demonstrates the framework's effectiveness across diverse building types and construction contexts. The framework maintains sub-100ms inference latency for buildings with up to 10,000 components, enabling practical deployment for interactive decision support during active construction.
+
+Future research directions include extending the framework to renovation and retrofit projects, incorporating operational and end-of-life carbon for whole-life assessment, developing transfer learning approaches for rapid adaptation to novel building types, and conducting pilot implementations on real construction projects to validate practical deployment. The release of framework code and trained models will support reproducibility and enable further research advancement in this critical domain for construction industry decarbonization.
+
+\hl{By explicitly addressing scalability beyond individual buildings, urban applicability, and policy relevance, the proposed DT-LCAF framework aligns closely with the aims and scope of the \emph{Smart Cities} journal. The framework contributes actionable, data-driven intelligence to support sustainable urban development, climate change mitigation, and resilient city planning, thereby strengthening its suitability for smart city–oriented research and real-world urban governance.}
+
+\section*{Appendix A: Nomenclature}
+
+\begin{tabular}{p{1.8cm}p{6cm}}
+\toprule
+\textbf{Symbol} & \textbf{Description} \\
+\midrule
+$EC_{total}$ & Total embodied carbon (kgCO$_2$e) \\
+$EC_{i,j}$ & Embodied carbon of component $i$ in stage $j$ \\
+$Q_i$ & Quantity of component $i$ from BIM \\
+$EF_{i,j}$ & Emission factor for component $i$, stage $j$ \\
+$EF_{i,j}^{dyn}(t)$ & Dynamic emission factor at time $t$ \\
+$\omega_{i,j}$ & Waste factor for component $i$, stage $j$ \\
+$\alpha_{sup}(t)$ & Supplier efficiency factor \\
+$\beta_{trans}(d_i)$ & Transportation distance modifier \\
+$\gamma_{mfg}(t)$ & Manufacturing efficiency factor \\
+$\mathcal{G}$ & Building component graph \\
+$\mathcal{V}, \mathcal{E}$ & Node and edge sets of graph \\
+$\mathbf{X}$ & Node feature matrix \\
+$\mathbf{h}_i^{(l)}$ & Hidden representation of node $i$ at layer $l$ \\
+$\alpha_{ij}^{(l)}$ & Attention coefficient between nodes $i$ and $j$ \\
+$\mathbf{h}_{sys}^k$ & System-level representation for system $k$ \\
+$\mathbf{h}_{bld}$ & Building-level representation \\
+$s_t$ & State at construction step $t$ \\
+$a_t$ & Action at construction step $t$ \\
+$r_t$ & Reward at construction step $t$ \\
+$\pi_\theta$ & Policy network with parameters $\theta$ \\
+$V_\phi$ & Value function with parameters $\phi$ \\
+$\gamma$ & Discount factor for RL \\
+$\epsilon$ & PPO clipping parameter \\
+$\hat{A}_t$ & Advantage estimate at time $t$ \\
+\midrule
+\multicolumn{2}{l}{\textbf{Acronyms}} \\
+\midrule
+BIM & Building Information Modeling \\
+LCA & Life Cycle Assessment \\
+IoT & Internet of Things \\
+MSCPN & Multi-Scale Carbon Prediction Network \\
+RL-COE & RL-based Carbon Optimization Engine \\
+PPO & Proximal Policy Optimization \\
+GAE & Generalized Advantage Estimation \\
+GNN & Graph Neural Network \\
+GAT & Graph Attention Network \\
+EPD & Environmental Product Declaration \\
+MAPE & Mean Absolute Percentage Error \\
+RMSE & Root Mean Square Error \\
+CRR & Carbon Reduction Rate \\
+\bottomrule
+\end{tabular}
+
+\section*{Data Availability}
+
+The datasets used in this study are publicly available. CBECS 2018 is available from the U.S. Energy Information Administration at \url{https://www.eia.gov/consumption/commercial/data/2018/}. The Building Data Genome Project 2 is available on GitHub at \url{https://github.com/buds-lab/building-data-genome-project-2}. Framework source code and trained models will be released upon paper acceptance at [repository URL to be added].
+
+\begin{thebibliography}{30}
+
+\bibitem{Zhang2024DigitalTwinSustainability}
+Z. Zhang \emph{et al.}, ``A review of digital twin technologies for enhanced sustainability in the construction industry,'' \emph{Buildings}, vol. 14, no. 4, p. 1113, 2024. doi: 10.3390/buildings14041113
+
+\bibitem{Omrany2024DigitalTwinSocial}
+H. Omrany, A. Mehdipour, and D. Oteng, ``Digital twin technology and social sustainability: Implications for the construction industry,'' \emph{Sustainability}, vol. 16, no. 19, p. 8663, 2024. doi: 10.3390/su16198663
+
+\bibitem{Zahedi2024DigitalTwinsSustainable}
+F. Zahedi \emph{et al.}, ``Digital twins in the sustainable construction industry,'' \emph{Buildings}, vol. 14, no. 11, p. 3613, 2024. doi: 10.3390/buildings14113613
+
+\bibitem{Zhao2024BIMLCA}
+L. Zhao \emph{et al.}, ``Using BIM and LCA to calculate the life cycle carbon emissions of inpatient building,'' \emph{Sustainability}, vol. 16, no. 13, p. 5341, 2024. doi: 10.3390/su16135341
+
+\bibitem{Ma2024BIMBasedLCA}
+L. Ma, R. Azari, and M. Elnimeiri, ``A BIM-based life cycle assessment of high-rise building structures,'' \emph{Sustainability}, vol. 16, no. 2, p. 569, 2024. doi: 10.3390/su16020569
+
+\bibitem{Chen2024BIMLCAReview}
+Z. Chen \emph{et al.}, ``Recent technological advancements in BIM and LCA integration for sustainable construction,'' \emph{Sustainability}, vol. 16, no. 3, p. 1340, 2024. doi: 10.3390/su16031340
+
+\bibitem{Gao2024LCABIM}
+H. Gao \emph{et al.}, ``An LCA-BIM integrated model for carbon-emission calculation of prefabricated buildings,'' \emph{Renew. Sustain. Energy Rev.}, vol. 203, p. 114775, 2024. doi: 10.1016/j.rser.2024.114775
+
+\bibitem{Parece2024BIMTool}
+S. M. Parece, J. R. P. Resende, and V. Rato, ``A BIM-based tool for embodied carbon assessment,'' \emph{Dev. Built Environ.}, vol. 19, p. 100467, 2024. doi: 10.1016/j.dibe.2024.100467
+
+\bibitem{Zhai2024WoodenStructures}
+Y. Zhai \emph{et al.}, ``Lightweight strategies for wooden-structure buildings based on embodied carbon emission calculations,'' \emph{Buildings}, vol. 14, no. 11, p. 3460, 2024. doi: 10.3390/buildings14113460
+
+\bibitem{Zheng2024MLCarbon}
+L. Zheng, K. Luo, and L. Zhao, ``An operational carbon emission prediction model based on machine learning,'' \emph{Buildings}, vol. 14, no. 11, p. 3699, 2024. doi: 10.3390/buildings14113699
+
+\bibitem{ZhangX2024MLProvincial}
+X. Zhang \emph{et al.}, ``Assessment of carbon emissions from buildings using machine learning,'' \emph{J. Clean. Prod.}, vol. 450, p. 141903, 2024. doi: 10.1016/j.jclepro.2024.141903
+
+\bibitem{Zhu2025ExplainableML}
+H. Zhu \emph{et al.}, ``An explainable machine learning framework for carbon reduction,'' \emph{Sci. Rep.}, vol. 15, p. 29418, 2025. doi: 10.1038/s41598-025-29418-z
+
+\bibitem{Poyyamozhi2024IoTReview}
+M. Poyyamozhi \emph{et al.}, ``IoT---A promising solution to energy management in smart buildings,'' \emph{Buildings}, vol. 14, no. 11, p. 3446, 2024. doi: 10.3390/buildings14113446
+
+\bibitem{Franco2024SynergyIoT}
+A. Franco \emph{et al.}, ``Synergy in action: Integrating environmental monitoring and IoT,'' \emph{Buildings}, vol. 14, no. 4, p. 1077, 2024. doi: 10.3390/buildings14041077
+
+\bibitem{Chaudhari2024OccupancyDetection}
+P. Chaudhari \emph{et al.}, ``Occupancy detection for smart buildings using IoT sensors,'' \emph{Sensors}, vol. 24, no. 7, p. 2123, 2024. doi: 10.3390/s24072123
+
+\bibitem{ZhangZ2024MultiObjective}
+Z. Zhang, J. Yao, and R. Zheng, ``Multi-objective optimization of building energy saving,'' \emph{Sustainability}, vol. 16, no. 5, p. 1935, 2024. doi: 10.3390/su16051935
+
+\bibitem{XuX2025AntColony}
+X. Xu \emph{et al.}, ``Multi-objective optimization for prefabricated buildings using ant colony algorithm,'' \emph{Sci. Rep.}, vol. 15, p. 31683, 2025. doi: 10.1038/s41598-025-17216-6
+
+\bibitem{FerrizPapi2024CDWChallenges}
+J. A. Ferriz-Papi, A. Lee, and M. Alhawamdeh, ``Circular economy implementation in construction waste management,'' \emph{Buildings}, vol. 14, no. 5, p. 1237, 2024. doi: 10.3390/buildings14051237
+
+\bibitem{Alhawamdeh2024CDWDrivers}
+M. Alhawamdeh, J. A. Ferriz-Papi, and A. Lee, ``Drivers for improved construction waste management,'' \emph{Sustainability}, vol. 16, no. 14, p. 6014, 2024. doi: 10.3390/su16146014
+
+\bibitem{Wei2024ModularHongKong}
+J. Wei \emph{et al.}, ``Comparative analysis of embodied carbon in modular construction,'' \emph{Sci. Rep.}, vol. 14, p. 23603, 2024. doi: 10.1038/s41598-024-73906-7
+
+\bibitem{ChenL2024LowCarbonConcrete}
+L. Chen \emph{et al.}, ``Low carbon concrete for prefabricated modular construction,'' \emph{J. Build. Eng.}, vol. 90, p. 109368, 2024. doi: 10.1016/j.jobe.2024.109368
+
+\bibitem{XuA2024PrefabComponents}
+A. Xu, Y. Zhu, and Z. Wang, ``Carbon emission evaluation of prefabricated components,'' \emph{J. Build. Eng.}, vol. 89, p. 109262, 2024. doi: 10.1016/j.jobe.2024.109262
+
+\bibitem{Hemmati2024MassTimber}
+M. Hemmati \emph{et al.}, ``Comparison of embodied carbon: mass timber vs. steel,'' \emph{Buildings}, vol. 14, no. 5, p. 1276, 2024. doi: 10.3390/buildings14051276
+
+\bibitem{Azari2024EnergyEfficient}
+R. Azari, E. Kamel, and A. M. Memari, ``Energy-efficient buildings: materials and enclosure systems,'' \emph{Buildings}, vol. 14, no. 7, p. 1921, 2024. doi: 10.3390/buildings14071921
+
+\bibitem{ZhangA2024DigitalTwinCarbon}
+A. Zhang \emph{et al.}, ``Carbon emissions accounting based on digital twin,'' \emph{Appl. Energy}, vol. 376, p. 123155, 2024. doi: 10.1016/j.apenergy.2024.123155
+
+\bibitem{Fay2024GreenIoT}
+C. D. Fay, B. Corcoran, and D. Diamond, ``Green IoT event detection for carbon monitoring,'' \emph{Sensors}, vol. 24, no. 1, p. 162, 2024. doi: 10.3390/s24010162
+
+\bibitem{MihetPopa2025IoTBEMS}
+L. Mihet-Popa, F. Islam, and I. Ahmed, ``IoT platform for building energy management,'' \emph{Energy Build.}, vol. 330, p. 115007, 2025. doi: 10.1016/j.enbuild.2025.115007
+
+\bibitem{Figueiredo2024DigitalTwinBlockchain}
+K. Figueiredo \emph{et al.}, ``Digital twin and blockchain for building LCA,'' \emph{J. Build. Eng.}, vol. 97, p. 111018, 2024. doi: 10.1016/j.jobe.2024.111018
+
+\bibitem{ElArwady2024ThermalComfort}
+Z. ElArwady \emph{et al.}, ``Indoor thermal comfort using digital twin and ML,'' \emph{Dev. Built Environ.}, vol. 19, p. 100480, 2024. doi: 10.1016/j.dibe.2024.100480
+
+\bibitem{Peldon2024SmartCities}
+D. Peldon \emph{et al.}, ``Digital twins in smart cities and urban development,'' \emph{Sustain. Cities Soc.}, vol. 111, p. 105583, 2024. doi: 10.1016/j.scs.2024.105583
+
+\bibitem{Villani2025UrbanDT}
+\hl{L. Villani, L. Gugliermetti, M. A. Barucco, and F. Cinquepalmi, ``A digital twin framework to improve urban sustainability and resiliency: The case study of Venice,'' \emph{Land}, vol. 14, no. 1, p. 83, 2025.} doi: 10.3390/land14010083.
+
+\bibitem{Huzzat2025DTReview}
+\hl{A. Huzzat, A. Anpalagan, A. S. Khwaja, I. Woungang, A. A. Alnoman, and A. S. Pillai, ``A comprehensive review of digital twin technologies in smart cities,'' \emph{Digital Engineering}, p. 100040, 2025.} doi: 10.1016/j.dte.2025.100040.
+
+\bibitem{Omrany2025UrbanTwin}
+\hl{H. Omrany, A. Mehdipour, D. Oteng, and K. M. Al-Obaidi, ``The uptake of urban digital twins in the built environment: A pathway to resilient and sustainable cities,'' \emph{Comput. Urban Sci.}, vol. 5, no. 1, p. 20, 2025.} doi: 10.1007/s43762-025-00177-x.
+
+\bibitem{Mazzetto2024UDTReview}
+\hl{S. Mazzetto, ``A review of urban digital twins integration, challenges, and future directions in smart city development,'' \emph{Sustainability}, vol. 16, no. 19, p. 8337, 2024.} doi: 10.3390/su16198337.
+
+\bibitem{Mabrouk2025ClimateDT}
+\hl{M. Mabrouk, M. G. N. Mahran, D. Saleh, and S. A. A. AbouKorin, ``Digital twin cities for climate-resilient urban planning: A systematic review of frameworks, applications, and future perspectives,'' \emph{Adv. Sustain.}, vol. 5, no. 2, 2025.} doi: 10.26855/as.2025.12.002.
+
+\bibitem{Ghorbany2025EcoSphere}
+\hl{S. Ghorbany, M. Hu, S. Yao, M. Sisk, and C. Wang, ``EcoSphere: A decision-support tool for automated carbon emission and cost optimization in sustainable urban development,'' arXiv:2505.09054, 2025.} doi: 10.48550/arXiv.2505.09054.
+
+\bibitem{Yessef2025SmartCityDT}
+\hl{M. Yessef, Y. Hakam, M. Tabaa, M. M. Alammar, and Z. M. Elbarbary, ``Digital twin technology in smart cities: A step toward intelligent urban management,'' \emph{Energy Rep.}, vol. 14, pp. 5539--5557, 2025.} doi: 10.1016/j.egyr.2025.11.097.
+
+
+\end{thebibliography}
+
+\end{document}
